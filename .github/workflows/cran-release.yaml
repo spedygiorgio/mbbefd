@@ -24,6 +24,8 @@
 #    PR opened with GITHUB_TOKEN does not start the CI by itself.
 # Nothing is sent to CRAN: the submission stays manual.
 on:
+  push:  # TEMPORARY: test run
+    branches: [ci/test-cran-release]
   workflow_dispatch:
     inputs:
       bump:
@@ -63,7 +65,7 @@ jobs:
       contents: read
     steps:
       - name: Only from master
-        if: github.ref != 'refs/heads/master'
+        if: github.event_name != 'push' && github.ref != 'refs/heads/master'
         run: |
           echo "::error::run this workflow on master (it was started on ${GITHUB_REF})"
           exit 1
@@ -71,7 +73,8 @@ jobs:
       - uses: actions/checkout@v7
 
       # Add here any other workflow that must be green before a release.
-      - name: Check the CI runs of ${{ github.sha }}
+      - if: github.event_name != 'push'
+        name: Check the CI runs of ${{ github.sha }}
         env:
           GH_TOKEN: ${{ github.token }}
           GATE_WAIT_MINUTES: 30  # wait for runs still in progress

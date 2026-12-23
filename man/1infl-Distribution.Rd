@@ -59,6 +59,8 @@ logical; if \code{TRUE} (default), probabilities are \eqn{P[X <= x]}, otherwise,
 }
 \item{\dots}{
 further arguments to pass to \code{dfun, pfun, qfun, rfun, ecfun, mfun}.
+Numeric arguments of length greater than one are parameters recycled along the 
+observations, as in the d, p, q, r functions of base R.
 }  
 
 }

@@ -4,8 +4,25 @@
 #   F(x) = (1 - p1) F0(x) + p1 * 1(x >= 1).
 # Each function takes the corresponding function of the continuous part
 # (dfun, pfun, qfun, rfun, ecfun, mfun) and passes its parameters through "...".
-# All functions are vectorized in x and p1 (recycled to a common length), and
-# return NaN for invalid p1 (outside [0,1]) or missing values.
+# All functions are vectorized in x, p1 and the parameters of the continuous part
+# (recycled to a common length), and return NaN for invalid p1 (outside [0,1]) or missing values.
+
+# Parameters of the continuous part, passed through "...": as in the d, p, q, r
+# functions of base R, a numeric parameter with several values is recycled along
+# the observations. recycle_dots() recycles these parameters to length m and
+# subset_dots() keeps the values of the selected observations (id), so that each
+# observation is used with its own parameters. Scalar and non-numeric arguments
+# are passed unchanged.
+isvecpar <- function(z)
+  is.numeric(z) && length(z) > 1
+recycle_dots <- function(dots, m)
+  lapply(dots, function(z) if (isvecpar(z)) rep_len(z, length.out = m) else z)
+subset_dots <- function(dots, id)
+  lapply(dots, function(z) if (isvecpar(z)) z[id] else z)
+# length of the longest numeric parameter (1 if there is none)
+maxlen_dots <- function(dots)
+  max(1, lengths(dots[vapply(dots, is.numeric, logical(1))]))
+
 #d, p, q, r function for one-inflated distribution
 
 
@@ -19,7 +36,9 @@ doifun <- function(x, dfun, p1, log = FALSE, ...)
   if (min(length(p1), length(x)) <= 0)
     return(numeric(0))
 
-  m <- max(length(p1), length(x))
+  dots <- list(...)
+  m <- max(length(p1), length(x), maxlen_dots(dots))
+  dots <- recycle_dots(dots, m)
   p1 <- rep_len(p1, length.out = m)
   x <- rep_len(x, length.out = m)
 
@@ -41,11 +60,12 @@ doifun <- function(x, dfun, p1, log = FALSE, ...)
     res[idmain] <- -Inf
   # x in [0,1)
   idmain <- 0 <= x & x < 1 & p1 >= 0 & p1 <= 1 & !is.na(x) & !is.na(p1)
+  f0 <- do.call(dfun, c(list(x[idmain], log = log), subset_dots(dots, idmain)))
   if (!log)
   {
-    res[idmain] <- dfun(x[idmain], log = FALSE, ...) * (1 - p1[idmain])
+    res[idmain] <- f0 * (1 - p1[idmain])
   } else
-    res[idmain] <- dfun(x[idmain], log = TRUE, ...) + log(1 - p1[idmain])
+    res[idmain] <- f0 + log(1 - p1[idmain])
   res
 }
 
@@ -58,15 +78,17 @@ poifun <- function(q, pfun, p1, lower.tail = TRUE, log.p = FALSE, ...)
   if (min(length(p1), length(q)) <= 0)
     return(numeric(0))
 
-  m <- max(length(p1), length(q))
+  dots <- list(...)
+  m <- max(length(p1), length(q), maxlen_dots(dots))
+  dots <- recycle_dots(dots, m)
   p1 <- rep_len(p1, length.out = m)
   q <- rep_len(q, length.out = m)
 
   res <- rep(NaN, m)
 
   idmain <- p1 >= 0 & p1 <= 1 & !is.nan(q) & !is.na(p1)
-  res[idmain] <- pfun(q[idmain], lower.tail = TRUE, log.p = FALSE, ...) * (1 - p1[idmain]) +
-    p1[idmain] * (q[idmain] >= 1)
+  F0 <- do.call(pfun, c(list(q[idmain], lower.tail = TRUE, log.p = FALSE), subset_dots(dots, idmain)))
+  res[idmain] <- F0 * (1 - p1[idmain]) + p1[idmain] * (q[idmain] >= 1)
 
   if (!lower.tail)
     res <- 1 - res
@@ -87,20 +109,23 @@ qoifun <- function(p, qfun, p1, lower.tail = TRUE, log.p = FALSE, ...)
   if (min(length(p1), length(p)) <= 0)
     return(numeric(0))
 
-  m <- max(length(p1), length(p))
+  dots <- list(...)
+  m <- max(length(p1), length(p), maxlen_dots(dots))
+  dots <- recycle_dots(dots, m)
   p1 <- rep_len(p1, length.out = m)
   p <- rep_len(p, length.out = m)
+
+  #back to lower tail probabilities: first undo the log, then the upper tail
+  if (log.p)
+    p <- exp(p)
+  if (!lower.tail)
+    p <- 1 - p
 
   res <- rep(NaN, m)
 
   idmain <- p1 >= 0 & p1 < 1 & p >= 0 & p < 1 - p1 & !is.na(p) & !is.na(p1)
-  p[idmain] <- p[idmain] / (1 - p1[idmain]) #transformed quantile
-  if (!lower.tail)
-    p[idmain] <- 1 - p[idmain]
-  if (log.p)
-    p[idmain] <- exp(p[idmain])
-
-  res[idmain] <- qfun(p[idmain], lower.tail = TRUE, log.p = FALSE, ...)
+  p0 <- p[idmain] / (1 - p1[idmain]) #level for the continuous part
+  res[idmain] <- do.call(qfun, c(list(p0, lower.tail = TRUE, log.p = FALSE), subset_dots(dots, idmain)))
 
   idmain <- p1 >= 0 & p1 < 1 & p <= 1 & p >= 1 - p1 & !is.na(p) & !is.na(p1)
   res[idmain] <- 1
@@ -118,7 +143,9 @@ roifun <- function(n, rfun, p1, ...)
   if (min(length(p1), n) <= 0)
     return(numeric(0))
 
-  m <- max(length(p1), n)
+  dots <- list(...)
+  m <- max(length(p1), n, maxlen_dots(dots))
+  dots <- recycle_dots(dots, m)
   p1 <- rep_len(p1, length.out = m)
 
   res <- rep(NaN, m)
@@ -127,7 +154,7 @@ roifun <- function(n, rfun, p1, ...)
   res[idmain] <- rbinom(sum(idmain), 1, p1[idmain])
 
   notone <- res[idmain] != 1 & idmain
-  res[notone] <- rfun(sum(notone), ...)
+  res[notone] <- do.call(rfun, c(list(sum(notone)), subset_dots(dots, notone)))
 
   res
 }
@@ -144,7 +171,9 @@ ecoifun <- function(x, ecfun, mfun, p1, ...)
   if (min(length(p1), length(x)) <= 0)
     return(numeric(0))
 
-  m <- max(length(p1), length(x))
+  dots <- list(...)
+  m <- max(length(p1), length(x), maxlen_dots(dots))
+  dots <- recycle_dots(dots, m)
   p1 <- rep_len(p1, length.out = m)
   x <- rep_len(x, length.out = m)
 
@@ -152,8 +181,9 @@ ecoifun <- function(x, ecfun, mfun, p1, ...)
 
   idmain <- x >= 0 & x <= 1  & p1 >= 0 & p1 <= 1 & !is.na(x) & !is.na(p1)
 
-  G0 <- ecfun(x[idmain], ...) #exposure curve, already restricted to idmain
-  E0 <- mfun(order = 1, ...) #expectation
+  dots <- subset_dots(dots, idmain)
+  G0 <- do.call(ecfun, c(list(x[idmain]), dots)) #exposure curve, already restricted to idmain
+  E0 <- do.call(mfun, c(list(order = 1), dots)) #expectation
 
   res[idmain] <- ((1 - p1[idmain]) * G0 + p1[idmain] * x[idmain] / E0) / (1 - p1[idmain] + p1[idmain] / E0)
   res
@@ -171,13 +201,15 @@ moifun <- function(order, mfun, p1, ...)
   if (min(length(p1), length(order)) <= 0)
     return(numeric(0))
 
-  m <- max(length(p1), length(order))
+  dots <- list(...)
+  m <- max(length(p1), length(order), maxlen_dots(dots))
+  dots <- recycle_dots(dots, m)
   p1 <- rep_len(p1, length.out = m)
   order <- rep_len(order, length.out = m)
   res <- rep(NaN, m)
 
   idmain <- p1 >= 0 & p1 <= 1 & !is.na(order) & !is.na(p1)
-  E0 <- mfun(order = order[idmain], ...) #expectation
+  E0 <- do.call(mfun, c(list(order = order[idmain]), subset_dots(dots, idmain))) #expectation
   res[idmain] <- p1[idmain] + (1 - p1[idmain]) * E0
   res
 }

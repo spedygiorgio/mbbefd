@@ -100,12 +100,12 @@ qgbeta <- function(p, shape0, shape1, shape2, lower.tail = TRUE, log.p = FALSE)
   res <- rep(NaN, m)
   shapenomiss <- !is.na(shape0) & !is.na(shape1) & !is.na(shape2)
   shapepos <- shape0 > 0 & shape1 > 0 & shape2 > 0 & shapenomiss
-  idmain <- shapepos & 0 <= p & p <= 1 & !is.na(p)
-
-  if (!lower.tail)
-    p <- 1 - p
+  #back to lower tail probabilities: first undo the log, then the upper tail
   if (log.p)
     p <- exp(p)
+  if (!lower.tail)
+    p <- 1 - p
+  idmain <- shapepos & 0 <= p & p <= 1 & !is.na(p)
   res[idmain] <- qbeta(p[idmain], shape1[idmain], shape2[idmain], lower.tail = TRUE, log.p = FALSE)^(1 / shape0[idmain])
   res
 }

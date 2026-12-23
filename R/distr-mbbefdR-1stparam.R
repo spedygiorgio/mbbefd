@@ -156,10 +156,11 @@ qmbbefdR <- function(p, a, b, lower.tail = TRUE, log.p = FALSE)
   b <- rep_len(b, length.out = m)
   p <- rep_len(p, length.out = m)
 
-  if (!lower.tail)
-    p <- 1 - p
+  #back to lower tail probabilities: first undo the log, then the upper tail
   if (log.p)
     p <- exp(p)
+  if (!lower.tail)
+    p <- 1 - p
 
   #default to NaN: b=+infty; a=+infy && b > 0 && b < 1;
   #main domain: -1 < a < 0 & b > 1, or a > 0 & 0 < b < 1, or a < -1 & 0 < b < 1 (i.e. b < 1 and gb > 1)

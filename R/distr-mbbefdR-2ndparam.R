@@ -169,10 +169,11 @@ qMBBEFDR <- function(p, g, b, lower.tail = TRUE, log.p = FALSE)
   #default to NaN
   res <- rep(NaN, m)
 
-  if (!lower.tail)
-    p <- 1 - p
+  #back to lower tail probabilities: first undo the log, then the upper tail
   if (log.p)
     p <- exp(p)
+  if (!lower.tail)
+    p <- 1 - p
 
   # degenerate case: total loss only (g = 1)
   #unit indicator -

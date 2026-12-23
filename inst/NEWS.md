@@ -7,6 +7,11 @@
 ### NEW
 
   * Allow parallel computation `bootDR()` as in `bootdist()`.  
+  * Much faster maximum likelihood estimation of `mbbefd` and `MBBEFD` in `fitDR()`, hence also in `bootDR()`
+    (typically 25 to 50 times): the likelihood is maximized without constraints in `(log(g-1), log(b))` from three 
+    starting values. The previous constrained procedure is still used when optimizer options are given in `...` or 
+    `control`, and when the likelihood has no interior maximum.
+  * The gradient and Hessian of the MBBEFD log-likelihood are vectorized.
   * Add a `control` argument for `fitDR()` which allows different levels of estimation traces.
   * Add components for `fitDR()` outputs in order to make correct bootstrap estimations in `bootDR()`.
   * Control arguments are correctly passed to optimization functions in `fitDR()`.

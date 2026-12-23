@@ -203,28 +203,57 @@ fitDR.selectbest <- function(fitlist, x, minusLL, grLL, hessian.fun = NULL, poli
   list(fit = f1, hessian = fHess)
 }
 
-# Final refinement of the MLE of MBBEFD(g,b), started from the estimate of one
-# domain. The constrained fits of fitDR() use an adaptive barrier, which keeps the
-# iterates away from the domain boundaries b = 1 and gb = 1: when the MLE is close
-# to (or on the other side of) a boundary, the constrained fit stops short of it.
-# In (g,b) the log-likelihood is continuous across these boundaries (b = 1 and
-# gb = 1 are the special cases "g only" and "b only"), so it is maximized here
-# without constraints on u = (log(g - 1), log(b)), which covers the whole
-# parameter space g > 1, b > 0 (Gatti and Wuthrich, 2024, Section 3.1).
+# -LL/n of MBBEFD(g,b) as a function of u = (log(g - 1), log(b)), for the
+# observations x. The sum is split once between total losses and values below 1,
+# so that one evaluation is much cheaper than a call to dMBBEFD(). Returns 1e10
+# when the likelihood cannot be computed.
+fitDR.nll.MBBEFD <- function(x)
+{
+  n <- length(x)
+  n1 <- sum(x == 1)
+  y <- x[x < 1]
+  sum1y <- sum(1 - y)
+  function(u)
+  {
+    if (!all(is.finite(u)) || any(abs(u) > 300))
+      return(1e10)
+    g <- 1 + exp(u[1])
+    b <- exp(u[2])
+    if (b == 1 || g * b == 1) #special cases of the density
+      v <- -LLfunc(obs = x, theta = c(g, b), dist = "MBBEFD") / n
+    else
+    {
+      denom <- (g - 1) * b^(1 - y) + 1 - g * b
+      v <- (n1 * log(g) - (n - n1) * (u[1] + log((b - 1) * u[2])) - u[2] * sum1y + 2 * sum(log(abs(denom)))) / n
+    }
+    if (is.finite(v)) v else 1e10
+  }
+}
+
+# Unconstrained maximization of the likelihood of MBBEFD(g,b), in
+# u = (log(g - 1), log(b)), which covers the whole parameter space g > 1, b > 0
+# (Gatti and Wuthrich, 2024, Section 3.1). In (g,b) the log-likelihood is
+# continuous across the domain boundaries b = 1 and gb = 1 (the special cases
+# "g only" and "b only"). It is used by fitDR.fastmle() from several starting
+# values and, in the constrained procedure of fitDR(), to refine the estimate of
+# each domain: the adaptive barrier stops short of the boundaries.
 #x: data; gb: starting value c(g, b)
 #returns list(estimate = c(g = ..., b = ...), loglik = ...) or NULL on failure
-fitDR.polish.MBBEFD <- function(x, gb)
+fitDR.polish.MBBEFD <- function(x, gb, fn = NULL)
 {
   gb <- unname(gb)
   if (!all(is.finite(gb)) || gb[1] <= 1 || gb[2] <= 0)
     return(NULL)
   n <- length(x)
   #-LL/n and its gradient in u (chain rule: dg/du1 = g - 1, db/du2 = b)
-  fn <- function(u)
-  {
-    v <- -LLfunc(obs = x, theta = c(1 + exp(u[1]), exp(u[2])), dist = "MBBEFD") / n
-    if (is.finite(v)) v else 1e10
-  }
+  # fn: function(u) returning -LL/n; dMBBEFD() is used unless the caller gives a
+  # faster one (see fitDR.nll.MBBEFD())
+  if (is.null(fn))
+    fn <- function(u)
+    {
+      v <- -LLfunc(obs = x, theta = c(1 + exp(u[1]), exp(u[2])), dist = "MBBEFD") / n
+      if (is.finite(v)) v else 1e10
+    }
   gr <- function(u)
   {
     th <- c(1 + exp(u[1]), exp(u[2]))
@@ -292,4 +321,56 @@ tlmme.MBBEFD <- function(x)
   if (inherits(res, "try-error") || !is.finite(res$root))
     return(list(estimate = c(g = NA, b = NA), convergence = 100))
   list(estimate = c(g = g, b = exp(res$root)), convergence = 0)
+}
+
+# Fast MLE of the MBBEFD distribution: unconstrained maximization of the
+# likelihood from one starting value in each domain (b > 1; b < 1 with gb < 1;
+# b < 1 with gb > 1), keeping the best one. g starts at the inverse of the
+# empirical total loss. Returns the output of fitDR.addcomp(), or NULL when the
+# fit fails, the data are degenerate or the estimate is not an interior maximum
+# (fitDR() then uses the constrained procedure).
+fitDR.fastmle <- function(x, dist, optim.method, control)
+{
+  if (length(unique(x[x < 1])) < 2)
+    return(NULL)
+  n <- length(x)
+  g0 <- if (any(x == 1)) max(1 / etl(x), 1.01) else 2
+  starts <- list(c(g0, 5), c(g0, 1 / (2 * g0)), c(g0, (1 + 1 / g0) / 2))
+  nll <- fitDR.nll.MBBEFD(x)
+  fits <- lapply(starts, function(s) try(fitDR.polish.MBBEFD(x, s, fn = nll), silent = TRUE))
+  fits <- Filter(function(p) is.list(p) && isTRUE(is.finite(p$loglik)), fits)
+  if (length(fits) == 0)
+    return(NULL)
+  best <- fits[[which.max(vapply(fits, function(p) p$loglik, numeric(1)))]]
+  theta <- best$estimate
+  # an estimate running away (b close to 0 or very large, huge g) means that the
+  # likelihood has no interior maximum: leave these cases to the constrained fits
+  if (abs(log(theta["b"])) > 12 || theta["g"] > 1e7)
+    return(NULL)
+
+  if (dist == "mbbefd")
+  {
+    g <- unname(theta["g"])
+    b <- unname(theta["b"])
+    #b = 1 (a = -1) and gb = 1 (a = Inf) are not representable in (a,b): move b slightly
+    if (abs(b - 1) < 1e-8 || abs(g * b - 1) < 1e-8)
+      b <- b * (1 + 1e-6)
+    theta <- c(a = (g - 1) * b / (1 - g * b), b = b)
+    loglik <- LLfunc(obs = x, theta = unname(theta), dist = dist)
+  } else
+    loglik <- best$loglik
+
+  # -LL/n and its gradient, with the argument names used by fitDR.selectbest()
+  minusLL <- function(x, fix.arg, obs, ddistnam)
+    -LLfunc(obs = obs, theta = x, dist = dist) / length(obs)
+  grLL <- function(x, fix.arg, obs, ddistnam)
+    -grLLfunc(obs = obs, theta = x, dist = dist) / length(obs)
+  heLL <- if (dist == "mbbefd") function(par) -heLLfunc(obs = x, theta = par, dist = dist) / n
+  # same Hessian (hence standard errors) as in the constrained procedure
+  fit <- list(estimate = theta, loglik = loglik, convergence = 0)
+  sel <- fitDR.selectbest(list(fit), x = x, minusLL = minusLL, grLL = grLL, hessian.fun = heLL)
+  if (!isTRUE(is.finite(loglik)))
+    return(NULL)
+  fitDR.addcomp(x = x, theta = theta, hessian = sel$hessian, vcov = NULL, dist = dist,
+                method = "mle", convergence = 0, optim.method = optim.method, control = control)
 }

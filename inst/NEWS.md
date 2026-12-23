@@ -80,6 +80,8 @@
   * Fix `qgbeta(log.p = TRUE)`, which returned `NaN`.
   * Fix `qmbbefd()`, `qMBBEFD()`, `qstpareto()` and `qgbeta()` when both `lower.tail = FALSE` and 
     `log.p = TRUE`: the two transformations were undone in the wrong order.
+  * `qmbbefd()` and `qMBBEFD()` return `NaN` for missing probabilities or parameters inside a vector, instead of 
+    failing with `NAs are not allowed in subscripted assignments`.
   * Fix one-inflated distributions with vector parameters of the continuous part (e.g. `shape1` in 
     `roibeta()`): the parameters were matched with the wrong observations, without any warning in `roibeta()` 
     and `roigbeta()`. They are now recycled along the observations.

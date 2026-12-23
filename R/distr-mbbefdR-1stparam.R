@@ -162,6 +162,9 @@ qmbbefdR <- function(p, a, b, lower.tail = TRUE, log.p = FALSE)
   if (!lower.tail)
     p <- 1 - p
 
+  #missing probability or parameters: an invalid b (< 0) discards every case below, hence NaN
+  b[is.na(p) | is.na(a) | is.na(b)] <- -1
+
   #default to NaN: b=+infty; a=+infy && b > 0 && b < 1;
   #main domain: -1 < a < 0 & b > 1, or a > 0 & 0 < b < 1, or a < -1 & 0 < b < 1 (i.e. b < 1 and gb > 1)
   res <- rep(NaN, m)

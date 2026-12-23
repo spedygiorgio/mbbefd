@@ -37,6 +37,18 @@ test_that("one-inflated quantiles invert the distribution function", {
   expect_equal(qoibeta(c(-.1, 1.1, NaN), 2, 3, .1), rep(NaN, 3))
 })
 
+test_that("missing values in the MBBEFD quantile functions", {
+  # a missing probability or parameter gives NaN and leaves the other values unchanged;
+  # b covers the domains b > 1, b < 1 and the special cases b = 1 and gb = 1 (a = Inf)
+  prob <- c(NA, .3, NaN, .95, 0)
+  for (b in c(3, .5, 1, .2))
+    expect_equal(qMBBEFD(prob, 5, b), c(NaN, qMBBEFD(.3, 5, b), NaN, 1, 0))
+  expect_equal(qMBBEFD(.3, c(5, NA, 5), c(3, 3, NA)), c(qMBBEFD(.3, 5, 3), NaN, NaN))
+  expect_equal(qmbbefd(prob, -.5, 3), c(NaN, qmbbefd(.3, -.5, 3), NaN, 1, 0))
+  expect_equal(qmbbefd(prob, Inf, .2), c(NaN, qmbbefd(.3, Inf, .2), NaN, 1, 0))
+  expect_equal(qmbbefd(.3, c(-.5, NA, -.5), c(3, 3, NA)), c(qmbbefd(.3, -.5, 3), NaN, NaN))
+})
+
 test_that("vector shape parameters are matched with their observation", {
   # total losses, invalid and missing values are mixed with regular values
   x <- c(1, .2, NaN, .4, -.1, .6)

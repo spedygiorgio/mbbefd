@@ -109,6 +109,7 @@
     vignette instead of being typed (the code returned `NaN`).
   * Comments added to the code and to the unit tests: each file starts with an overview of what it does, and 
     each function and test explains its role, its arguments and the formula it implements.
+  * The shifted truncated Pareto functions, hence `doistpareto()`, `poistpareto()`, `qoistpareto()`, `roistpareto()`, `ecoistpareto()` and `moistpareto()`, accept a vector shape `a` (previously an error), and return `NaN` for a missing or non positive `a`.
 
 ## CHANGES IN `mbbefd` VERSION 0.8.14
 

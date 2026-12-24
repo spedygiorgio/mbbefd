@@ -46,10 +46,11 @@ qstpareto <- function(p, a, lower.tail = TRUE, log.p = FALSE)
   if (!(a > 0))
     return(rep(NaN, length(p)))
 
-  if (!lower.tail)
-    p <- 1 - p
+  #back to lower tail probabilities: first undo the log, then the upper tail
   if (log.p)
     p <- exp(p)
+  if (!lower.tail)
+    p <- 1 - p
 
   res <- (1 - p * (1 - 2^(-a)))^(-1 / a) - 1
   res[p < 0 | p > 1] <- NaN

@@ -75,6 +75,16 @@
     too large `n`, as base R (previously, the error came from the allocation inside the C++ code).
   * The R generators `rmbbefdR()` / `rMBBEFDR()` (used for vector parameters) return `NaN` for missing 
     parameters instead of failing, and `rmbbefdR()` no longer draws the case `a = Inf` twice.
+  * Fix the quantile functions of one-inflated distributions (`qoifun()`, `qoiunif()`, `qoibeta()`, 
+    `qoistpareto()`, `qoigbeta()`) with `lower.tail = FALSE` (wrong quantiles) and `log.p = TRUE` (`NaN`).
+  * Fix `qgbeta(log.p = TRUE)`, which returned `NaN`.
+  * Fix `qmbbefd()`, `qMBBEFD()`, `qstpareto()` and `qgbeta()` when both `lower.tail = FALSE` and 
+    `log.p = TRUE`: the two transformations were undone in the wrong order.
+  * `qmbbefd()` and `qMBBEFD()` return `NaN` for missing probabilities or parameters inside a vector, instead of 
+    failing with `NAs are not allowed in subscripted assignments`.
+  * Fix one-inflated distributions with vector parameters of the continuous part (e.g. `shape1` in 
+    `roibeta()`): the parameters were matched with the wrong observations, without any warning in `roibeta()` 
+    and `roigbeta()`. They are now recycled along the observations.
 
 ### MISC
 

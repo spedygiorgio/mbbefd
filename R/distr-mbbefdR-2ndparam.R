@@ -169,10 +169,14 @@ qMBBEFDR <- function(p, g, b, lower.tail = TRUE, log.p = FALSE)
   #default to NaN
   res <- rep(NaN, m)
 
-  if (!lower.tail)
-    p <- 1 - p
+  #back to lower tail probabilities: first undo the log, then the upper tail
   if (log.p)
     p <- exp(p)
+  if (!lower.tail)
+    p <- 1 - p
+
+  #missing probability or parameters: an invalid b (< 0) discards every case below, hence NaN
+  b[is.na(p) | is.na(g) | is.na(b)] <- -1
 
   # degenerate case: total loss only (g = 1)
   #unit indicator -

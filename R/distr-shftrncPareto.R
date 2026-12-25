@@ -4,17 +4,31 @@
 #   F(x) = (1 - (x+1)^(-a)) / (1 - 2^(-a)),  0 <= x <= 1.
 # It is used as the continuous part of the one-inflated distribution oistpareto.
 #d, p, q, r function for shifted truncated Pareto distribution
+# All functions are vectorized in the data and in the shape a (recycled to a
+# common length) and return NaN when a is not positive or missing.
+
+# recycle the data and the shape a to a common length; the data are left
+# untouched when they are the longest, so that their names and dim are kept
+recycle_stpareto <- function(x, a)
+{
+  m <- if (min(length(x), length(a)) <= 0) 0 else max(length(x), length(a))
+  if (length(x) != m)
+    x <- rep_len(x, m)
+  list(x = x, a = rep_len(a, m), badshape = !(rep_len(a, m) > 0) | is.na(rep_len(a, m)))
+}
 
 #should it be dstpareto01?
 # density f(x) = a (x+1)^(-a-1) / (1 - 2^(-a)) on [0,1], zero elsewhere
 dstpareto <- function(x, a, log = FALSE)
 {
-  if (!(a > 0))
-    return(rep(NaN, length(x)))
+  arg <- recycle_stpareto(x, a)
+  x <- arg$x
+  a <- arg$a
 
   res <- a * (x + 1)^(-a - 1) / (1 - 2^(-a))
   res[x > 1] <- 0
   res[x < 0] <- 0
+  res[arg$badshape] <- NaN
 
   if (log)
     res <- log(res)
@@ -24,12 +38,14 @@ dstpareto <- function(x, a, log = FALSE)
 # distribution function (see the file overview)
 pstpareto <- function(q, a, lower.tail = TRUE, log.p = FALSE)
 {
-  if (!(a > 0))
-    return(rep(NaN, length(q)))
+  arg <- recycle_stpareto(q, a)
+  q <- arg$x
+  a <- arg$a
 
   res <- (1 - (q + 1)^(-a)) / (1 - 2^(-a))
   res[q >= 1] <- 1
   res[q <= 0] <- 0
+  res[arg$badshape] <- NaN
 
   if (!lower.tail)
     res <- 1 - res
@@ -43,8 +59,9 @@ pstpareto <- function(q, a, lower.tail = TRUE, log.p = FALSE)
 # quantile function: inverse of pstpareto
 qstpareto <- function(p, a, lower.tail = TRUE, log.p = FALSE)
 {
-  if (!(a > 0))
-    return(rep(NaN, length(p)))
+  arg <- recycle_stpareto(p, a)
+  p <- arg$x
+  a <- arg$a
 
   #back to lower tail probabilities: first undo the log, then the upper tail
   if (log.p)
@@ -54,6 +71,7 @@ qstpareto <- function(p, a, lower.tail = TRUE, log.p = FALSE)
 
   res <- (1 - p * (1 - 2^(-a)))^(-1 / a) - 1
   res[p < 0 | p > 1] <- NaN
+  res[arg$badshape] <- NaN
 
   res
 }
@@ -62,27 +80,25 @@ qstpareto <- function(p, a, lower.tail = TRUE, log.p = FALSE)
 rstpareto <- function(n, a)
 {
   n <- ifelse(length(n) > 1, length(n), n)
-  if (!(a > 0))
-    return(rep(NaN, n))
-  qstpareto(runif(n, 0, 1), a)
+  # as in base R, only the first n values of a longer a are used
+  qstpareto(runif(n, 0, 1), rep_len(a, n))
 }
 
 
 # exposure curve G(x) = E[min(X,x)] / E[X], in closed form (special case a = 1)
 ecstpareto <- function(x, a)
 {
-  if (!(a > 0))
-    return(rep(NaN, length(x)))
+  arg <- recycle_stpareto(x, a)
+  x <- arg$x
+  a <- arg$a
 
-  if (a == 1)
-  {
-    res <- (2 * log(x + 1) - x) / (2 * log(2) - 1)
-  } else
-  {
-    res <- ((x + 1)^(-a + 1) - 2^(-a) * x * (-a + 1) - 1) / (2^(-a + 1) - 2^(-a) * (-a + 1) - 1)
-  }
+  res <- ((x + 1)^(-a + 1) - 2^(-a) * x * (-a + 1) - 1) / (2^(-a + 1) - 2^(-a) * (-a + 1) - 1)
+  id1 <- which(a == 1)
+  res[id1] <- (2 * log(x[id1] + 1) - x[id1]) / (2 * log(2) - 1)
+
   res[x < 0] <- 0
   res[x > 1] <- 1
+  res[arg$badshape] <- NaN
 
   res
 }
@@ -90,8 +106,16 @@ ecstpareto <- function(x, a)
 # raw moment: only the mean (order 1) is implemented, in closed form
 mstpareto <- function(order, a)
 {
-  if (order == 1)
-    ifelse(a == 1, 2 * log(2) - 1, (2^(-a + 1) - 2^(-a) * (-a + 1) - 1) / (-a + 1) / (1 - 2^(-a)))
-  else
+  if (any(order != 1, na.rm = TRUE))
     stop("not yet implemented")
+
+  arg <- recycle_stpareto(order, a)
+  a <- arg$a
+
+  res <- (2^(-a + 1) - 2^(-a) * (-a + 1) - 1) / (-a + 1) / (1 - 2^(-a))
+  res[which(a == 1)] <- 2 * log(2) - 1
+  res[arg$badshape] <- NaN
+  res[is.na(arg$x)] <- NaN
+
+  res
 }

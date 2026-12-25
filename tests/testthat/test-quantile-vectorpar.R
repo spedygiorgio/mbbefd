@@ -78,3 +78,42 @@ test_that("random generation with vector shape parameters", {
   expect_equal(mean(r[c(TRUE, FALSE)]), .3 + .7 / 51, tolerance = .05)
   expect_equal(mean(r[c(FALSE, TRUE)]), .3 + .7 * 50 / 51, tolerance = .01)
 })
+
+test_that("vector shape parameter of the shifted truncated Pareto distribution", {
+  # a = 1 is a special case of the exposure curve and of the mean
+  x <- c(1, .2, NaN, .4, -.1, .6)
+  prob <- c(.99, .2, NaN, .4, -.1, .6)
+  a <- c(.5, 1, 2, 1, 3, 4)
+  same <- function(f, y, ...)
+    expect_equal(expect_silent(f(y, a, .1, ...)), mapply(f, y, a, .1, MoreArgs = list(...)))
+  same(doistpareto, x)
+  same(doistpareto, x, log = TRUE)
+  same(poistpareto, x)
+  same(qoistpareto, prob)
+  same(ecoistpareto, x)
+  expect_equal(moistpareto(1, a, .1), mapply(moistpareto, 1, a, .1))
+  # several p1 with a scalar a
+  expect_equal(moistpareto(1, 2, c(.1, .2)), mapply(moistpareto, 1, 2, c(.1, .2)))
+  # an invalid or missing a gives NaN and leaves the other values unchanged
+  bad <- c(2, -1, NA, 0)
+  expect_equal(poistpareto(.2, bad, .1), c(poistpareto(.2, 2, .1), NaN, NaN, NaN))
+  expect_equal(doistpareto(.2, bad, .1), c(doistpareto(.2, 2, .1), NaN, NaN, NaN))
+  expect_equal(qoistpareto(.2, bad, .1), c(qoistpareto(.2, 2, .1), NaN, NaN, NaN))
+  expect_equal(moistpareto(1, bad, .1), c(moistpareto(1, 2, .1), NaN, NaN, NaN))
+  # closed forms against numerical integration of the survival function
+  surv <- function(t, s) 1 - poistpareto(t, s, .1)
+  for (s in c(.5, 1, 3))
+  {
+    mu <- integrate(surv, 0, 1, s = s)$value
+    expect_equal(moistpareto(1, s, .1), mu, tolerance = 1e-6)
+    expect_equal(ecoistpareto(.4, s, .1), integrate(surv, 0, .4, s = s)$value / mu, tolerance = 1e-6)
+  }
+})
+
+test_that("random generation with a vector shape of the shifted truncated Pareto", {
+  set.seed(1)
+  r <- roistpareto(2e4, a = c(1, 20), p1 = .3)
+  expect_length(r, 2e4)
+  expect_equal(mean(r[c(TRUE, FALSE)]), moistpareto(1, 1, .3), tolerance = .02)
+  expect_equal(mean(r[c(FALSE, TRUE)]), moistpareto(1, 20, .3), tolerance = .02)
+})

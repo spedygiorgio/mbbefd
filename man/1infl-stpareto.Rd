@@ -39,7 +39,7 @@ vector of probabilities.
 number of observations. If \code{length(n) > 1}, the length is take to be the number required.
 }
 \item{a, p1}{
-parameters.
+parameters. Vectors are recycled along the observations.
 }
 \item{order}{
 order of the raw moment.

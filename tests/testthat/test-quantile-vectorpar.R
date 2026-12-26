@@ -117,3 +117,43 @@ test_that("random generation with a vector shape of the shifted truncated Pareto
   expect_equal(mean(r[c(TRUE, FALSE)]), moistpareto(1, 1, .3), tolerance = .02)
   expect_equal(mean(r[c(FALSE, TRUE)]), moistpareto(1, 20, .3), tolerance = .02)
 })
+
+test_that("missing values in the other MBBEFD functions", {
+  # a missing value or parameter gives NaN and leaves the other elements
+  # unchanged, in the regular domain and in the special and degenerate cases
+  check <- function(f, x, par1, b, ...)
+  {
+    i <- c(1, 3)
+    full <- f(x[i], par1, b, ...)
+    expect_false(anyNA(full))
+    for (na in list(NA_real_, NaN))
+    {
+      expect_identical(f(c(x[1], na, x[3]), par1, b, ...), c(full[1], NaN, full[2]))
+      expect_identical(f(x[i[c(1, 1, 2)]], c(par1, na, par1), b, ...), c(full[1], NaN, full[2]))
+      expect_identical(f(x[i[c(1, 1, 2)]], par1, c(b, na, b), ...), c(full[1], NaN, full[2]))
+      expect_identical(f(na, par1, b, ...), NaN)
+    }
+  }
+  # (g, b): general cases, b = 1, gb = 1, g = 1, b = 0
+  for (par in list(c(20, 5), c(5, 0.1), c(5, 0.5), c(5, 1), c(5, 0.2), c(1, 3), c(5, 0)))
+  {
+    for (f in list(dMBBEFD, pMBBEFD, ecMBBEFD))
+      check(f, c(0.2, 0.5, 1), par[1], par[2])
+    check(dMBBEFD, c(0.2, 0.5, 1), par[1], par[2], log = TRUE)
+    check(pMBBEFD, c(0.2, 0.5, 1), par[1], par[2], lower.tail = FALSE, log.p = TRUE)
+    check(mMBBEFD, c(1, 2, 2), par[1], par[2])
+    expect_identical(is.nan(tlMBBEFD(c(par[1], NA, par[1]), par[2])), c(FALSE, TRUE, FALSE))
+    expect_identical(is.nan(tlMBBEFD(par[1], c(par[2], NA, par[2]))), c(FALSE, TRUE, FALSE))
+  }
+  # (a, b): general cases, a = Inf, b = 1, a = 0, b = 0
+  for (par in list(c(0.5, 0.2), c(-0.5, 5), c(-2, 0.5), c(Inf, 0.2), c(0.5, 1), c(0, 0.5), c(0.5, 0)))
+  {
+    for (f in list(dmbbefd, pmbbefd, ecmbbefd))
+      check(f, c(0.2, 0.5, 1), par[1], par[2])
+    check(dmbbefd, c(0.2, 0.5, 1), par[1], par[2], log = TRUE)
+    check(pmbbefd, c(0.2, 0.5, 1), par[1], par[2], lower.tail = FALSE, log.p = TRUE)
+    check(mmbbefd, c(1, 2, 2), par[1], par[2])
+    expect_identical(is.nan(tlmbbefd(c(par[1], NA, par[1]), par[2])), c(FALSE, TRUE, FALSE))
+    expect_identical(is.nan(tlmbbefd(par[1], c(par[2], NA, par[2]))), c(FALSE, TRUE, FALSE))
+  }
+})

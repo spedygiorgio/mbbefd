@@ -99,7 +99,7 @@ jobs:
       R_KEEP_PKG_SOURCE: yes
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # pandoc and TinyTeX: only for the PDF vignette (rmarkdown::pdf_document).
       # Missing LaTeX packages are installed on the fly by tinytex.

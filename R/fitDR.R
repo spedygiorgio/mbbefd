@@ -11,6 +11,10 @@
 #            probability etl(x) and the empirical moments.
 #
 # How the MBBEFD fit works (method "mle"):
+# By default, the likelihood is maximized without constraints in
+# (log(g-1), log(b)) from three starting values (fitDR.fastmle() in
+# fitDR-prefit.R). When the user passes optimizer options, or if this fails,
+# the constrained procedure is used:
 # 1. the parameter space is split in three domains D1 (b > 1), D2 (b < 1, gb < 1)
 #    and D3 (b < 1, gb > 1), because the parameter constraints differ;
 # 2. starting values in each domain come from an unconstrained pre-fit on
@@ -78,7 +82,23 @@ fitDR <- function(x, dist, method = "mle", start = NULL, optim.method = "default
   # ---------------------------------------------------------------------------
   # MBBEFD(a,b)
   # ---------------------------------------------------------------------------
-  if (dist == "mbbefd")
+  # Fast maximum likelihood fit of the MBBEFD distribution (see fitDR.fastmle()).
+  # The constrained procedure below is used when the user tunes the optimizers
+  # (arguments in ... or options of control other than trace), or when the fast
+  # fit fails.
+  f1 <- NULL
+  if (dist %in% c("mbbefd", "MBBEFD") && method == "mle" && ...length() == 0 &&
+      all(names(control) %in% "trace"))
+    f1 <- fitDR.fastmle(x, dist, optim.method = optim.method, control = control)
+
+  if (!is.null(f1))
+  {
+    if (control$trace > 0)
+    {
+      cat("\toptimal parameter value\n")
+      print(f1$estimate)
+    }
+  } else if (dist == "mbbefd")
   {
     #the parameter space is split in three domains
     #D1 : (a,b) in (-1, 0) x (1, +Inf)

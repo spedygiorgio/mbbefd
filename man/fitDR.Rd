@@ -56,12 +56,16 @@ fitDR(x, dist, method="mle", start=NULL, optim.method="default",
     to find the best values (see \code{\link[fitdistrplus]{mledist}} for details).
     For one-inflated distributions, the probability parameter is estimated
     by a closed-form formula and other parameters use a two-optimization procedures.
-    For the MBBEFD distribution, the log-likelihood is maximized separately 
-    on the three domains of the parameter space (\eqn{b>1}; \eqn{b<1, gb<1}; 
-    \eqn{b<1, gb>1}) via \code{\link[alabama]{constrOptim.nl}};
-    each fit is then refined by an unconstrained maximization in
-    \eqn{(\log(g-1), \log(b))}, where the log-likelihood is continuous across
-    the boundaries \eqn{b=1} and \eqn{gb=1}, and the best fit is retained.
+    For the MBBEFD distribution, the log-likelihood is maximized without constraints
+    in \eqn{(\log(g-1), \log(b))}, where it is continuous across the boundaries
+    \eqn{b=1} and \eqn{gb=1}, from one starting value in each of the three domains
+    of the parameter space (\eqn{b>1}; \eqn{b<1, gb<1}; \eqn{b<1, gb>1}), and the
+    best fit is retained.
+    A slower constrained procedure is used instead when arguments are passed in
+    \code{\dots}, when \code{control} contains options other than \code{trace}, or when
+    the likelihood has no interior maximum (e.g. estimates running to infinity):
+    the three domains are then fitted separately via \code{\link[alabama]{constrOptim.nl}}
+    and each fit is refined without constraints.
     }
     \item{When \code{method="tlmme"}}{
     Total loss and moment matching estimation consists in equalizing theoretical and empirical 

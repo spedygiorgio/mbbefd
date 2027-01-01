@@ -37,6 +37,9 @@ dmbbefdR <- function(x, a, b, log = FALSE)
   b <- rep_len(b, length.out = m)
   x <- rep_len(x, length.out = m)
 
+  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN
+  b[is.na(x) | is.na(a) | is.na(b)] <- -1
+
   #default to NaN: b=+infty; a=+infy && b > 0 && b < 1;
   #main domain: -1 < a < 0 & b > 1, or a > 0 & 0 < b < 1, or a < -1 & 0 < b < 1 (i.e. b < 1 and gb > 1)
   res <- rep(NaN, m)
@@ -99,6 +102,9 @@ pmbbefdR <- function(q, a, b, lower.tail = TRUE, log.p = FALSE)
   a <- rep_len(a, length.out = m)
   b <- rep_len(b, length.out = m)
   q <- rep_len(q, length.out = m)
+
+  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN
+  b[is.na(q) | is.na(a) | is.na(b)] <- -1
 
   #default to NaN: b=+infty; a=+infy && b > 0 && b < 1;
   #main domain: -1 < a < 0 & b > 1, or a > 0 & 0 < b < 1, or a < -1 & 0 < b < 1 (i.e. b < 1 and gb > 1)
@@ -276,6 +282,9 @@ ecmbbefdR <- function(x, a, b)
   b <- rep_len(b, length.out = m)
   x <- rep_len(x, length.out = m)
 
+  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN
+  b[is.na(x) | is.na(a) | is.na(b)] <- -1
+
   #default to NaN: b=+infty; a=+infy && b > 0 && b < 1;
   #main domain: -1 < a < 0 & b > 1, or a > 0 & 0 < b < 1, or a < -1 & 0 < b < 1 (i.e. b < 1 and gb > 1)
   res <- rep(NaN, m)
@@ -327,6 +336,9 @@ mmbbefdR <- function(order, a, b)
   a <- rep_len(a, length.out = m)
   b <- rep_len(b, length.out = m)
   order <- rep_len(order, length.out = m)
+
+  #missing order or parameters: an invalid b (< 0) discards every case below, hence NaN
+  b[is.na(order) | is.na(a) | is.na(b)] <- -1
 
   res <- rep(NaN, m)
 
@@ -397,6 +409,9 @@ tlmbbefdR <- function(a, b)
   m <- max(length(a), length(b))
   a <- rep_len(a, length.out = m)
   b <- rep_len(b, length.out = m)
+
+  #missing parameters: an invalid b (< 0) discards every case below, hence NaN
+  b[is.na(a) | is.na(b)] <- -1
 
   #default to NaN: b=+infty; a=+infy && b > 0 && b < 1;
   #main domain: -1 < a < 0 & b > 1, or a > 0 & 0 < b < 1, or a < -1 & 0 < b < 1 (i.e. b < 1 and gb > 1)

@@ -31,98 +31,57 @@ grLLfunc <- function(obs, theta, dist)
   dist <- match.arg(dist, c("mbbefd", "MBBEFD"))
   # MBBEFD(a,b): for x < 1, f(x) = -a (a+1) log(b) b^x / (a + b^x)^2 and
   # for x = 1, P(X = 1) = (a+1) b / (a + b).
+  # One term per observation, computed with vector operations: id1 marks the
+  # total losses, y holds the observations below 1.
+  theta <- unname(theta)
+  id1 <- obs == 1
+  y <- obs[!id1]
+  res1 <- res2 <- numeric(length(obs))
   if (dist == "mbbefd")
   {
+    a <- theta[1]
+    b <- theta[2]
+    by <- b^y
     # d log f / d a
-    g1 <- function(x, theta)
-    {
-      a <- theta[1]
-      b <- theta[2]
-      ifelse(x == 1, (b - 1) / (a + 1) / (a + b), (2 * a + 1) / (a * (a + 1)) - 2 / (a + b^x))
-    }
+    res1[id1] <- (b - 1) / (a + 1) / (a + b)
+    res1[!id1] <- (2 * a + 1) / (a * (a + 1)) - 2 / (a + by)
     # d log f / d b
-    g2 <- function(x, theta)
-    {
-      a <- theta[1]
-      b <- theta[2]
-      ifelse(x == 1, a / (b * (a + b)), x / b + 1 / (b * log(b)) - 2 * b^x * x / (b * (a + b^x)))
-    }
-    c(sum(sapply(obs, g1, theta = theta)), sum(sapply(obs, g2, theta = theta)))
+    res2[id1] <- a / (b * (a + b))
+    res2[!id1] <- y / b + 1 / (b * log(b)) - 2 * by * y / (b * (a + by))
   # MBBEFD(g,b): for x < 1, f(x) = (g-1)(b-1) log(b) b^(1-x) / ((g-1) b^(1-x) + 1 - gb)^2
   # and for x = 1, P(X = 1) = 1/g.
   } else
   {
+    g <- theta[1]
+    b <- theta[2]
+    denom <- (g - 1) * b^(1 - y) + 1 - g * b
     # d log f / d g
-    g1 <- function(x, theta)
-    {
-      g <- theta[1]
-      b <- theta[2]
-
-      if (x != 1)
-      {
-        denom1 <- (g - 1) * b^(1 - x) + 1 - g * b
-        res <- 1 / (g - 1) - 2 * (b^(1 - x) - b) / denom1
-      } else
-      {
-        res <- -1 / g
-      }
-      res
-    }
-    # d log f / d b
-    g2 <- function(x, theta)
-    {
-      g <- theta[1]
-      b <- theta[2]
-
-      if (x != 1)
-      {
-        denom1 <- (g - 1) * b^(1 - x) + 1 - g * b
-        num1 <- 1 / (b - 1) + 1 / (b * log(b)) + (1 - x) / b
-        #derivative of -2*log(denom1) w.r.t. b
-        num2 <- -2 * ((g - 1) * (1 - x) * b^(-x) - g) / denom1
-        res <- num1 + num2
-      } else
-      {
-        res <- 0
-      }
-      res
-    }
-    c(sum(sapply(obs, g1, theta = theta)), sum(sapply(obs, g2, theta = theta)))
+    res1[id1] <- -1 / g
+    res1[!id1] <- 1 / (g - 1) - 2 * (b^(1 - y) - b) / denom
+    # d log f / d b: zero for total losses; the last term is the derivative of -2 log(denom)
+    res2[!id1] <- 1 / (b - 1) + 1 / (b * log(b)) + (1 - y) / b +
+      -2 * ((g - 1) * (1 - y) * b^(-y) - g) / denom
   }
+  c(sum(res1), sum(res2))
 }
 
-#Hessian of the log-likelihood function
-# Hessian of the log-likelihood (matrix of second derivatives), only for
-# MBBEFD(a,b). h11 = d2/da2, h21 = d2/dadb, h22 = d2/db2 for one observation,
-# summed over the observations. It is used by fitDR() to compute the standard
-# errors of MBBEFD(a,b) fits; it is checked against finite differences in the tests.
 heLLfunc <- function(obs, theta, dist)
 {
   dist <- match.arg(dist, c("mbbefd", "MBBEFD"))
   if (dist == "mbbefd")
   {
-    h11 <- function(x, theta)
-    {
-      a <- theta[1]
-      b <- theta[2]
-      ifelse(x == 1, 1 / (a + b)^2 - 1 / (a + 1)^2, 2 / (a + b^x)^2 - 1 / a^2 - 1 / (a + 1)^2)
-    }
-    h21 <- function(x, theta)
-    {
-      a <- theta[1]
-      b <- theta[2]
-      ifelse(x == 1, 1 / (a + b)^2, 2 * x * b^(x - 1) / (a + b^x)^2)
-    }
-    h22 <- function(x, theta)
-    {
-      a <- theta[1]
-      b <- theta[2]
-      ifelse(x == 1, 1 / (a + b)^2 - 1 / b^2,
-             x / b^2 - (log(b) + 1) / (b^2 * log(b)^2) - 2 * a * x / (b^2 * (a + b^x)) -
-               2 * a * x^2 * b^x / (b^2 * (a + b^x)^2))
-    }
-    rbind(c(sum(sapply(obs, h11, theta = theta)), sum(sapply(obs, h21, theta = theta))),
-          c(sum(sapply(obs, h21, theta = theta)), sum(sapply(obs, h22, theta = theta))))
+    a <- unname(theta[1])
+    b <- unname(theta[2])
+    n1 <- sum(obs == 1)
+    y <- obs[obs != 1]
+    n <- length(y)
+    by <- b^y
+    denom <- a + by
+    h11 <- n1 * (1 / (a + b)^2 - 1 / (a + 1)^2) + 2 * sum(1 / denom^2) - n * (1 / a^2 + 1 / (a + 1)^2)
+    h21 <- n1 / (a + b)^2 + 2 * sum(y * by / denom^2) / b
+    h22 <- n1 * (1 / (a + b)^2 - 1 / b^2) +
+      (sum(y) - n * (log(b) + 1) / log(b)^2 - 2 * a * sum(y / denom) - 2 * a * sum(y^2 * by / denom^2)) / b^2
+    rbind(c(h11, h21), c(h21, h22))
   } else
   {
     stop("not yet implemented.")

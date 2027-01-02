@@ -5,7 +5,18 @@
 # Each function takes the corresponding function of the continuous part
 # (dfun, pfun, qfun, rfun, ecfun, mfun) and passes its parameters through "...".
 # All functions are vectorized in x, p1 and the parameters of the continuous part
-# (recycled to a common length), and return NaN for invalid p1 (outside [0,1]) or missing values.
+# (recycled to a common length), and return NaN for invalid p1 (outside [0,1]).
+
+# Missing values are treated as in base R (e.g. dexp()) by the d, p, q, ec, m and
+# tl functions of the package: NA in an argument gives NA, NaN gives NaN (NA if
+# another argument is NA). The random generators give NaN, as rexp().
+# is_na_only() finds the elements where at least one argument is NA but not NaN
+# (the arguments must have the same length).
+is_na_only <- function(...)
+  Reduce(`|`, lapply(list(...), function(z) is.na(z) & !is.nan(z)))
+# c(NA) alone is a logical vector: it is accepted as data, as in base R
+is_numeric_or_na <- function(z)
+  is.numeric(z) || (is.logical(z) && all(is.na(z)))
 
 # Parameters of the continuous part, passed through "...": as in the d, p, q, r
 # functions of base R, a numeric parameter with several values is recycled along
@@ -42,6 +53,7 @@ doifun <- function(x, dfun, p1, log = FALSE, ...)
   p1 <- rep_len(p1, length.out = m)
   x <- rep_len(x, length.out = m)
 
+  na <- is_na_only(x, p1)
   res <- rep(NaN, m)
 
   #x == 1
@@ -66,6 +78,7 @@ doifun <- function(x, dfun, p1, log = FALSE, ...)
     res[idmain] <- f0 * (1 - p1[idmain])
   } else
     res[idmain] <- f0 + log(1 - p1[idmain])
+  res[na] <- NA
   res
 }
 
@@ -84,6 +97,7 @@ poifun <- function(q, pfun, p1, lower.tail = TRUE, log.p = FALSE, ...)
   p1 <- rep_len(p1, length.out = m)
   q <- rep_len(q, length.out = m)
 
+  na <- is_na_only(q, p1)
   res <- rep(NaN, m)
 
   idmain <- p1 >= 0 & p1 <= 1 & !is.nan(q) & !is.na(p1)
@@ -94,7 +108,7 @@ poifun <- function(q, pfun, p1, lower.tail = TRUE, log.p = FALSE, ...)
     res <- 1 - res
   if (log.p)
     res <- log(res)
-
+  res[na] <- NA
   res
 }
 
@@ -121,6 +135,7 @@ qoifun <- function(p, qfun, p1, lower.tail = TRUE, log.p = FALSE, ...)
   if (!lower.tail)
     p <- 1 - p
 
+  na <- is_na_only(p, p1)
   res <- rep(NaN, m)
 
   idmain <- p1 >= 0 & p1 < 1 & p >= 0 & p < 1 - p1 & !is.na(p) & !is.na(p1)
@@ -129,6 +144,7 @@ qoifun <- function(p, qfun, p1, lower.tail = TRUE, log.p = FALSE, ...)
 
   idmain <- p1 >= 0 & p1 < 1 & p <= 1 & p >= 1 - p1 & !is.na(p) & !is.na(p1)
   res[idmain] <- 1
+  res[na] <- NA
   res
 }
 
@@ -153,7 +169,9 @@ roifun <- function(n, rfun, p1, ...)
   idmain <- p1 >= 0 & p1 <= 1 & !is.na(p1)
   res[idmain] <- rbinom(sum(idmain), 1, p1[idmain])
 
-  notone <- res[idmain] != 1 & idmain
+  #notone has one element per observation: idmain can contain FALSE (invalid or missing p1)
+  notone <- idmain
+  notone[idmain] <- res[idmain] != 1
   res[notone] <- do.call(rfun, c(list(sum(notone)), subset_dots(dots, notone)))
 
   res
@@ -177,6 +195,7 @@ ecoifun <- function(x, ecfun, mfun, p1, ...)
   p1 <- rep_len(p1, length.out = m)
   x <- rep_len(x, length.out = m)
 
+  na <- is_na_only(x, p1)
   res <- rep(NaN, m)
 
   idmain <- x >= 0 & x <= 1  & p1 >= 0 & p1 <= 1 & !is.na(x) & !is.na(p1)
@@ -186,6 +205,7 @@ ecoifun <- function(x, ecfun, mfun, p1, ...)
   E0 <- do.call(mfun, c(list(order = 1), dots)) #expectation
 
   res[idmain] <- ((1 - p1[idmain]) * G0 + p1[idmain] * x[idmain] / E0) / (1 - p1[idmain] + p1[idmain] / E0)
+  res[na] <- NA
   res
 }
 
@@ -196,7 +216,7 @@ moifun <- function(order, mfun, p1, ...)
 {
   #sanity check
   stopifnot(is.numeric(p1))
-  stopifnot(is.numeric(order))
+  stopifnot(is_numeric_or_na(order))
 
   if (min(length(p1), length(order)) <= 0)
     return(numeric(0))
@@ -206,11 +226,13 @@ moifun <- function(order, mfun, p1, ...)
   dots <- recycle_dots(dots, m)
   p1 <- rep_len(p1, length.out = m)
   order <- rep_len(order, length.out = m)
+  na <- is_na_only(order, p1)
   res <- rep(NaN, m)
 
   idmain <- p1 >= 0 & p1 <= 1 & !is.na(order) & !is.na(p1)
   E0 <- do.call(mfun, c(list(order = order[idmain]), subset_dots(dots, idmain))) #expectation
   res[idmain] <- p1[idmain] + (1 - p1[idmain]) * E0
+  res[na] <- NA
   res
 }
 
@@ -224,9 +246,11 @@ tloifun <- function(p1, ...)
     return(numeric(0))
 
   m <- length(p1)
+  na <- is_na_only(p1)
   res <- rep(NaN, m)
 
   idmain <- p1 >= 0 & p1 <= 1 & !is.na(p1)
   res[idmain] <- p1[idmain]
+  res[na] <- NA
   res
 }

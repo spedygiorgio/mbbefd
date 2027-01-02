@@ -58,6 +58,10 @@ by \eqn{P(X<=x) = (1-(x+1)^(-a))/(1-2^(-a)).}
 }
 \value{
 A numeric value or a vector.
+
+Missing values are treated as in base R: except for random generation,
+\code{NA} gives \code{NA} and \code{NaN} gives \code{NaN}; invalid
+parameters give \code{NaN}.
 }
 
 \author{

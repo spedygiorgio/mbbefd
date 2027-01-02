@@ -53,6 +53,9 @@ order of the raw moment.
   function, \code{qgbeta} the quantile function, and \code{rgbeta}
   generates random deviates.
 
+Missing values are treated as in base R: except for random generation,
+\code{NA} gives \code{NA} and \code{NaN} gives \code{NaN}; invalid
+parameters give \code{NaN}.
 }
 
 \references{

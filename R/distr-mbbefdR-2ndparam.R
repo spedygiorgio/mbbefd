@@ -12,7 +12,7 @@
 #
 # All functions follow the same structure:
 # 1. check the arguments and recycle x, g, b to a common length m;
-# 2. start from NaN (invalid parameters), then fill the result case by case:
+# 2. start from NaN (invalid parameters; NA if an argument is NA), then fill the result case by case:
 #    'unit indicator' / 'identity function' (degenerate: total loss only, g = 1,
 #    or b = 0 / b = +Inf), 'b only' (gb = 1), 'g only' (b = 1), 'main case'.
 # The user-level names (dMBBEFD, ...) are defined at the end of the file.
@@ -26,7 +26,7 @@
 dMBBEFDR <- function(x, g, b, log = FALSE)
 {
   #sanity check
-  stopifnot(is.numeric(x))
+  stopifnot(is_numeric_or_na(x))
   stopifnot(is.numeric(g))
   stopifnot(is.numeric(b))
 
@@ -37,7 +37,9 @@ dMBBEFDR <- function(x, g, b, log = FALSE)
   b <- rep_len(b, length.out = m)
   x <- rep_len(x, length.out = m)
 
-  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN
+  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN;
+  #NA (not NaN) is restored at the end
+  na <- is_na_only(x, g, b)
   b[is.na(x) | is.na(g) | is.na(b)] <- -1
 
   #default to NaN
@@ -89,6 +91,7 @@ dMBBEFDR <- function(x, g, b, log = FALSE)
 
   if (log)
     res <- log(res)
+  res[na] <- NA
   res
 }
 
@@ -96,7 +99,7 @@ dMBBEFDR <- function(x, g, b, log = FALSE)
 pMBBEFDR <- function(q, g, b, lower.tail = TRUE, log.p = FALSE)
 {
   #sanity check
-  stopifnot(is.numeric(q))
+  stopifnot(is_numeric_or_na(q))
   stopifnot(is.numeric(g))
   stopifnot(is.numeric(b))
 
@@ -107,7 +110,9 @@ pMBBEFDR <- function(q, g, b, lower.tail = TRUE, log.p = FALSE)
   b <- rep_len(b, length.out = m)
   q <- rep_len(q, length.out = m)
 
-  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN
+  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN;
+  #NA (not NaN) is restored at the end
+  na <- is_na_only(q, g, b)
   b[is.na(q) | is.na(g) | is.na(b)] <- -1
 
   #default to NaN
@@ -152,7 +157,7 @@ pMBBEFDR <- function(q, g, b, lower.tail = TRUE, log.p = FALSE)
     res <- 1 - res
   if (log.p)
     res <- log(res)
-
+  res[na] <- NA
   res
 }
 
@@ -161,7 +166,7 @@ pMBBEFDR <- function(q, g, b, lower.tail = TRUE, log.p = FALSE)
 qMBBEFDR <- function(p, g, b, lower.tail = TRUE, log.p = FALSE)
 {
   #sanity check
-  stopifnot(is.numeric(p))
+  stopifnot(is_numeric_or_na(p))
   stopifnot(is.numeric(g))
   stopifnot(is.numeric(b))
 
@@ -181,7 +186,9 @@ qMBBEFDR <- function(p, g, b, lower.tail = TRUE, log.p = FALSE)
   if (!lower.tail)
     p <- 1 - p
 
-  #missing probability or parameters: an invalid b (< 0) discards every case below, hence NaN
+  #missing probability or parameters: an invalid b (< 0) discards every case below, hence NaN;
+  #NA (not NaN) is restored at the end
+  na <- is_na_only(p, g, b)
   b[is.na(p) | is.na(g) | is.na(b)] <- -1
 
   # degenerate case: total loss only (g = 1)
@@ -222,7 +229,7 @@ qMBBEFDR <- function(p, g, b, lower.tail = TRUE, log.p = FALSE)
   res[idmain] <- 1 - log(res[idmain]) / log(b[idmain])
   idmain <- g > 1 & b > 0 & b != 1 & b * g != 1 & is.finite(g) & is.finite(b) & p >= 1 - 1 / g & p <= 1
   res[idmain] <- 1 #1
-
+  res[na] <- NA
   res
 }
 
@@ -286,7 +293,7 @@ rMBBEFDR <- function(n, g, b)
 ecMBBEFDR <- function(x, g, b)
 {
   #sanity check
-  stopifnot(is.numeric(x))
+  stopifnot(is_numeric_or_na(x))
   stopifnot(is.numeric(g))
   stopifnot(is.numeric(b))
 
@@ -297,7 +304,9 @@ ecMBBEFDR <- function(x, g, b)
   b <- rep_len(b, length.out = m)
   x <- rep_len(x, length.out = m)
 
-  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN
+  #missing value or parameters: an invalid b (< 0) discards every case below, hence NaN;
+  #NA (not NaN) is restored at the end
+  na <- is_na_only(x, g, b)
   b[is.na(x) | is.na(g) | is.na(b)] <- -1
 
   #default to NaN
@@ -334,7 +343,7 @@ ecMBBEFDR <- function(x, g, b)
   res[idmain] <- (g[idmain] - 1) * b[idmain] + (1 - g[idmain] * b[idmain]) * b[idmain]^x[idmain]
   #log(./(1-b))/log(gb)
   res[idmain] <- log(res[idmain] / (1 - b[idmain])) / log(g[idmain] * b[idmain])
-
+  res[na] <- NA
   res
 }
 
@@ -345,7 +354,7 @@ ecMBBEFDR <- function(x, g, b)
 mMBBEFDR <- function(order, g, b)
 {
   #sanity check
-  stopifnot(is.numeric(order))
+  stopifnot(is_numeric_or_na(order))
   stopifnot(is.numeric(g))
   stopifnot(is.numeric(b))
 
@@ -356,7 +365,9 @@ mMBBEFDR <- function(order, g, b)
   b <- rep_len(b, length.out = m)
   order <- rep_len(order, length.out = m)
 
-  #missing order or parameters: an invalid b (< 0) discards every case below, hence NaN
+  #missing order or parameters: an invalid b (< 0) discards every case below, hence NaN;
+  #NA (not NaN) is restored at the end
+  na <- is_na_only(order, g, b)
   b[is.na(order) | is.na(g) | is.na(b)] <- -1
 
   res <- rep(NaN, m)
@@ -430,6 +441,7 @@ mMBBEFDR <- function(order, g, b)
     res[idmain] <- sapply(1:sum(idmain), function(i)
       mom5(k = order[idmain][i], g = g[idmain][i], b = b[idmain][i]))
   }
+  res[na] <- NA
   res
 }
 
@@ -448,7 +460,9 @@ tlMBBEFDR <- function(g, b)
   g <- rep_len(g, length.out = m)
   b <- rep_len(b, length.out = m)
 
-  #missing parameters: an invalid b (< 0) discards every case below, hence NaN
+  #missing parameters: an invalid b (< 0) discards every case below, hence NaN;
+  #NA (not NaN) is restored at the end
+  na <- is_na_only(g, b)
   b[is.na(g) | is.na(b)] <- -1
 
   #default to NaN
@@ -478,7 +492,7 @@ tlMBBEFDR <- function(g, b)
   #main case
   idmain <- g > 1 & b > 0 & b != 1 & b * g != 1 & is.finite(g) & is.finite(b)
   res[idmain] <- 1 / g[idmain]
-
+  res[na] <- NA
   res
 }
 

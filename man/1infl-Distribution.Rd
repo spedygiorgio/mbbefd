@@ -74,6 +74,10 @@ specified by \code{d,p,q,ec,m}-\code{fun}.
 }
 \value{
 A numeric value or a vector.
+
+Missing values are treated as in base R: except for random generation,
+\code{NA} gives \code{NA} and \code{NaN} gives \code{NaN}; invalid
+parameters give \code{NaN}.
 }
 
 \author{

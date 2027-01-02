@@ -4,7 +4,8 @@
 #   F(x) = pbeta(x^shape0, shape1, shape2),
 #   f(x) = shape0 x^(shape0 - 1) dbeta(x^shape0, shape1, shape2).
 # All functions are vectorized in the data and in the parameters (recycled to a
-# common length) and return NaN when a shape parameter is not positive or missing.
+# common length) and return NaN when a shape parameter is not positive; missing values
+# are treated as in base R (see is_na_only()).
 # It is the continuous part of the one-inflated distribution oigbeta.
 #d, p, q, r function for generalized beta distribution of the first kind
 #(no location and scale paramater)
@@ -27,6 +28,7 @@ dgbeta <- function(x, shape0, shape1, shape2, log = FALSE)
   shape2 <- rep_len(shape2, length.out = m)
   x <- rep_len(x, length.out = m)
 
+  na <- is_na_only(x, shape0, shape1, shape2)
   res <- rep(NaN, m)
   shapenomiss <- !is.na(shape0) & !is.na(shape1) & !is.na(shape2)
   shapepos <- shape0 > 0 & shape1 > 0 & shape2 > 0 & shapenomiss
@@ -46,6 +48,7 @@ dgbeta <- function(x, shape0, shape1, shape2, log = FALSE)
     res[idmain] <- res[idmain] * dbeta(x[idmain]^(shape0[idmain]), shape1[idmain], shape2[idmain], log = FALSE)
     res[idno01 & shapepos] <- 0
   }
+  res[na] <- NA
   res
 }
 
@@ -66,6 +69,7 @@ pgbeta <- function(q, shape0, shape1, shape2, lower.tail = TRUE, log.p = FALSE)
   shape2 <- rep_len(shape2, length.out = m)
   q <- rep_len(q, length.out = m)
 
+  na <- is_na_only(q, shape0, shape1, shape2)
   res <- rep(NaN, m)
   shapenomiss <- !is.na(shape0) & !is.na(shape1) & !is.na(shape2)
   shapepos <- shape0 > 0 & shape1 > 0 & shape2 > 0 & shapenomiss & !is.nan(q)
@@ -76,6 +80,7 @@ pgbeta <- function(q, shape0, shape1, shape2, lower.tail = TRUE, log.p = FALSE)
     res <- 1 - res
   if (log.p)
     res <- log(res)
+  res[na] <- NA
   res
 }
 
@@ -97,6 +102,7 @@ qgbeta <- function(p, shape0, shape1, shape2, lower.tail = TRUE, log.p = FALSE)
   shape2 <- rep_len(shape2, length.out = m)
   p <- rep_len(p, length.out = m)
 
+  na <- is_na_only(p, shape0, shape1, shape2)
   res <- rep(NaN, m)
   shapenomiss <- !is.na(shape0) & !is.na(shape1) & !is.na(shape2)
   shapepos <- shape0 > 0 & shape1 > 0 & shape2 > 0 & shapenomiss
@@ -107,6 +113,7 @@ qgbeta <- function(p, shape0, shape1, shape2, lower.tail = TRUE, log.p = FALSE)
     p <- 1 - p
   idmain <- shapepos & 0 <= p & p <= 1 & !is.na(p)
   res[idmain] <- qbeta(p[idmain], shape1[idmain], shape2[idmain], lower.tail = TRUE, log.p = FALSE)^(1 / shape0[idmain])
+  res[na] <- NA
   res
 }
 
@@ -155,6 +162,7 @@ ecgbeta <- function(x, shape0, shape1, shape2)
   shape2 <- rep_len(shape2, length.out = m)
   x <- rep_len(x, length.out = m)
 
+  na <- is_na_only(x, shape0, shape1, shape2)
   res <- rep(NaN, m)
 
   shapenomiss <- !is.na(shape0) & !is.na(shape1) & !is.na(shape2)
@@ -164,6 +172,7 @@ ecgbeta <- function(x, shape0, shape1, shape2)
   cst2 <- beta(shape1[idmain], 1 / shape0[idmain]) / beta(shape1[idmain] + shape2[idmain], 1 / shape0[idmain])
   res[idmain] <- pbeta(x[idmain]^shape0[idmain], shape1[idmain] + 1 / shape0[idmain], shape2[idmain])
   res[idmain] <- res[idmain] + x[idmain] * (1 - pbeta(x[idmain]^shape0[idmain], shape1[idmain], shape2[idmain])) * cst2
+  res[na] <- NA
   res
 }
 
@@ -184,6 +193,7 @@ mgbeta <- function(order, shape0, shape1, shape2)
   shape2 <- rep_len(shape2, length.out = m)
   order <- rep_len(order, length.out = m)
 
+  na <- is_na_only(order, shape0, shape1, shape2)
   res <- rep(NaN, m)
 
   shapenomiss <- !is.na(shape0) & !is.na(shape1) & !is.na(shape2)
@@ -192,6 +202,7 @@ mgbeta <- function(order, shape0, shape1, shape2)
   idmain <- shapepos & 0 < shape1 + order / shape0 & !is.na(order)
   res[idmain] <- beta(shape1[idmain] + order[idmain] / shape0[idmain], shape2[idmain]) /
     beta(shape1[idmain], shape2[idmain])
+  res[na] <- NA
   res
 }
 

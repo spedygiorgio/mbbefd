@@ -93,6 +93,10 @@ For MBBEFD(a,b), the main domain is made of \eqn{-1 < a < 0, b > 1},
 }
 \value{
 A numeric value or a vector.
+
+Missing values are treated as in base R: except for random generation,
+\code{NA} gives \code{NA} and \code{NaN} gives \code{NaN}; invalid
+parameters give \code{NaN}.
 }
 \references{
 BERNEGGER, STEFAN (1997). 

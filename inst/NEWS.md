@@ -85,14 +85,19 @@
   * Fix `qgbeta(log.p = TRUE)`, which returned `NaN`.
   * Fix `qmbbefd()`, `qMBBEFD()`, `qstpareto()` and `qgbeta()` when both `lower.tail = FALSE` and 
     `log.p = TRUE`: the two transformations were undone in the wrong order.
-  * `qmbbefd()` and `qMBBEFD()` return `NaN` for missing probabilities or parameters inside a vector, instead of 
+  * `qmbbefd()` and `qMBBEFD()` accept missing probabilities or parameters inside a vector, instead of 
     failing with `NAs are not allowed in subscripted assignments`.
   * The density, distribution function, exposure curve, moments and total loss probability of `mbbefd` and 
-    `MBBEFD` return `NaN` for missing values or parameters, also inside a vector. Previously a vector with both 
+    `MBBEFD` accept missing values or parameters, also inside a vector. Previously a vector with both 
     missing and regular values raised an error, and `dmbbefd(NA, a, b)` and `dMBBEFD(NA, g, b)` returned 0.
   * Fix one-inflated distributions with vector parameters of the continuous part (e.g. `shape1` in 
     `roibeta()`): the parameters were matched with the wrong observations, without any warning in `roibeta()` 
     and `roigbeta()`. They are now recycled along the observations.
+  * The `d`, `p`, `q`, `ec`, `m` and `tl` functions of all the distributions treat missing values as base R 
+    (e.g. `dexp()`): `NA` gives `NA` and `NaN` gives `NaN`. A single `NA` (a logical value) is also accepted as first 
+    argument. The random generators give `NaN` for missing parameters, as `rexp()`.
+  * Fix the random generators of one-inflated distributions (`roiunif()`, `roibeta()`, `roistpareto()`, `roigbeta()`) 
+    when `p1` contains both valid and invalid or missing values: some of the valid elements were 0.
 
 ### MISC
 
